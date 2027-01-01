@@ -1,0 +1,59 @@
+---
+title: Tangle
+description: Cloud sandboxes for agent machines, created from the Tangle Sandbox API
+icon: "/logo/providers/tangle.svg"
+---
+
+[Tangle](https://tangle.tools) runs Linux sandboxes for agent workloads. Connect your Tangle account with a custom pool. Omnara creates a sandbox, starts the machine daemon in it, and deletes the sandbox when the machine is released.
+
+## Set up a Tangle pool
+
+<Steps>
+  <Step title="Create an API key">
+    Create a Sandbox API key at [id.tangle.tools](https://id.tangle.tools/app/keys). The key starts with `sk-tan-`.
+
+    Store the key as an org-owned [secret](/organization/secrets) in Omnara. Add prepaid credit on the Tangle account before the first machine starts.
+  </Step>
+  <Step title="Choose an image">
+    Leave the image empty to use Tangle's default environment.
+
+    To use another environment, enter a catalog environment such as `universal`, or an image reference Tangle accepts for `environment` on [create](https://docs.tangle.tools/sandbox/api-reference/sandboxes). Firecracker hosts run only images pinned by `repository@sha256`.
+  </Step>
+  <Step title="Create the pool">
+    On the **Machines** page, click **New pool** and choose **Tangle**. Enter the credential, image (or leave it empty), CPU and memory, and capacity limits.
+
+    CPU can be at most 16, memory at most 32 GiB, and disk at most 512 GB. The dashboard can't set the disk size, so set `disk_size_gb` through the API. Disk defaults to 20 GB.
+
+    Only environment variables whose names use letters, digits, and underscores, and don't start with a digit, reach the machine.
+
+    To use the API instead, call [Create a pool](/machines/pools#create-a-pool) with the fields under [API fields](#api-fields).
+  </Step>
+</Steps>
+
+## API fields
+
+When you create a pool through the API, send these fields in the [Create a pool](/machines/pools#create-a-pool) request. `provider_config` applies to the whole pool, and `default_machine_provider_options` sets the options for each new machine, which project grants and agent configs can override. For example:
+
+```jsonc
+{
+  "name": "tangle-pool",
+  "provider": "tangle",
+  "provider_auth_secret_id": "sec_hcyd5n6a2bfgik7mv4qtrwz3je",
+  "default_machine_provider_options": {
+    "disk_size_gb": 40 // optional
+  },
+  "default_machine_cpu": 2,
+  "default_machine_memory_mb": 4096,
+  "max_machine_cpu": 4,
+  "max_machine_memory_mb": 8192,
+  "max_total_cpu": 20,
+  "max_total_memory_mb": 40960,
+  "max_total_machines": 10
+}
+```
+
+- `image` is optional. Omit it, as here, to use Tangle's default environment, or set a catalog environment or image reference.
+- `disk_size_gb` ranges from 1 to 512 and defaults to 20.
+- Optional: `startup_script` in `default_machine_provider_options` runs on each new machine before the daemon starts, and `allowed_images` in `provider_config` is an [allowlist](/machines/providers/overview#allowlists).
+
+Tangle sandboxes are created with `agent` set to false and `ownerContext` set to `isolated`, so the pool does not start a Tangle coding agent or inherit account startup scripts. Omnara starts its own daemon after the sandbox is running.

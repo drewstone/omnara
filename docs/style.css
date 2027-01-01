@@ -23,5 +23,6 @@ img[src*="/logo/providers/freestyle."] { --provider-logo: url("/logo/providers/f
 img[src*="/logo/providers/modal."] { --provider-logo: url("/logo/providers/modal.svg"); }
 img[src*="/logo/providers/novita."] { --provider-logo: url("/logo/providers/novita.svg"); }
 img[src*="/logo/providers/superserve."] { --provider-logo: url("/logo/providers/superserve.svg"); }
+img[src*="/logo/providers/tangle."] { --provider-logo: url("/logo/providers/tangle.svg"); }
 img[src*="/logo/providers/tenki."] { --provider-logo: url("/logo/providers/tenki.png"); }
 img[src*="/logo/providers/unikraft."] { --provider-logo: url("/logo/providers/unikraft.png"); }

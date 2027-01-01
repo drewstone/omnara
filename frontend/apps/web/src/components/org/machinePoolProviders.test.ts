@@ -7,9 +7,11 @@ import {
   machinePoolConnectionCheckRequest,
   machinePoolCreatableProviders,
   machinePoolCreateRequest,
+  machinePoolFormDefaults,
   machinePoolFormFromPool,
   machinePoolUpdateRequest,
 } from './MachinePoolDialogState'
+import { machinePoolFormValid } from './machinePoolValidation'
 
 describe.each([
   {
@@ -64,5 +66,25 @@ describe.each([
       default_machine_cpu: 1,
       default_machine_provider_options: { image: 'buildpack-deps:24.04-curl' },
     })
+  })
+})
+
+describe('Tangle machine pools', () => {
+  it('creates a default-environment pool without provider options', () => {
+    const values = {
+      ...machinePoolFormDefaults,
+      provider: 'tangle' as const,
+      name: 'tangle-pool',
+      image: '',
+      secretId: 'sec_tangle',
+    }
+    expect(machinePoolFormValid(values)).toBe(true)
+    const request = machinePoolCreateRequest(values)
+    expect(request).toMatchObject({
+      provider: 'tangle',
+      default_machine_cpu: 1,
+      default_machine_memory_mb: 1024,
+    })
+    expect(request.default_machine_provider_options).toEqual({})
   })
 })

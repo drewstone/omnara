@@ -171,6 +171,20 @@ const freestyle: MachinePoolProviderDefinition = {
   },
 }
 
+const tangle: MachinePoolProviderDefinition = {
+  label: 'Tangle',
+  resource: {
+    key: 'image',
+    label: 'Image',
+    placeholder: 'universal',
+    optional: true,
+    description:
+      'Leave empty to use the Tangle default environment, or enter a catalog environment or image reference.',
+    descriptionHref: 'https://docs.tangle.tools/sandbox/quickstart',
+  },
+  resources: { cpu: 'configured', memoryMb: 'configured' },
+}
+
 const tenki: MachinePoolProviderDefinition = {
   label: 'Tenki',
   resource: {
@@ -389,6 +403,7 @@ export const machinePoolProviderDefinitions = {
   novita,
   superserve,
   agent37,
+  tangle,
 } satisfies Record<MachinePoolProvider, MachinePoolProviderDefinition>
 
 export function isMachinePoolProvider(value: string): value is MachinePoolProvider {

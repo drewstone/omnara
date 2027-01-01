@@ -1,0 +1,232 @@
+package tangle
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/omnara-ai/omnara/internal/machinepool/provideroptions"
+	"github.com/omnara-ai/omnara/internal/machinepool/providers"
+	"github.com/omnara-ai/omnara/internal/storage/executionstore"
+)
+
+const (
+	defaultDiskGB = 20
+	maxCPUCores   = 16
+	maxMemoryMB   = 32 * 1024
+	maxDiskGB     = 512
+)
+
+type providerConfig struct {
+	AllowedImages []string `json:"allowed_images,omitempty"`
+}
+
+type providerOptions struct {
+	Image         string `json:"image,omitempty"`
+	DiskSizeGB    int    `json:"disk_size_gb,omitempty"`
+	StartupScript string `json:"startup_script,omitempty"`
+}
+
+type Definition struct{}
+
+var _ providers.Definition = Definition{}
+var _ providers.RuntimeProviderDefinition = Definition{}
+
+func (Definition) ResourcePolicy() providers.MachineResourcePolicy {
+	return providers.MachineResourcePolicy{
+		CPU: providers.MachineResourceContract{
+			PoolDefault:  providers.MachineResourceRequired,
+			Limits:       providers.MachineResourceRequired,
+			Provisioning: providers.MachineResourceConfigured,
+		},
+		MemoryMB: providers.MachineResourceContract{
+			PoolDefault:  providers.MachineResourceRequired,
+			Limits:       providers.MachineResourceRequired,
+			Provisioning: providers.MachineResourceConfigured,
+		},
+	}
+}
+
+func (Definition) NewProvider(
+	raw json.RawMessage,
+	config providers.RuntimeConfig,
+) (providers.Provider, error) {
+	return newProvider(raw, config)
+}
+
+func (Definition) NewRuntimeProvider(
+	raw json.RawMessage,
+	config providers.RuntimeConfig,
+) (providers.RuntimeProvider, error) {
+	return newProvider(raw, config)
+}
+
+func newProvider(raw json.RawMessage, runtimeConfig providers.RuntimeConfig) (*provider, error) {
+	if _, err := parseProviderConfig(raw); err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(runtimeConfig.ProviderAuthToken) == "" {
+		return nil, errors.New("tangle provider auth token is required")
+	}
+	httpClient := runtimeConfig.HTTPClient
+	if httpClient == nil {
+		httpClient = lifecycleHTTPClient
+	}
+	return &provider{
+		api: newRESTClient(
+			apiBaseURL,
+			runtimeConfig.ProviderAuthToken,
+			providers.ObserveHTTPClient(httpClient, runtimeConfig.HTTPRecorder, providers.Tangle),
+		),
+		omnaraAPIURL: runtimeConfig.OmnaraAPIURL,
+	}, nil
+}
+
+func parseProviderConfig(raw json.RawMessage) (providerConfig, error) {
+	if len(raw) == 0 || string(raw) == "null" {
+		raw = json.RawMessage(`{}`)
+	}
+	var config providerConfig
+	if err := providers.DecodeStrictJSON(raw, &config); err != nil {
+		return config, fmt.Errorf("decode tangle provider config: %w", err)
+	}
+	var err error
+	config.AllowedImages, err = providers.NormalizeAllowlist(
+		"tangle provider config allowed_images",
+		config.AllowedImages,
+		providers.ValidateImageRef,
+	)
+	return config, err
+}
+
+func (Definition) ResolveMachineProviderOptions(
+	defaults, project, agent map[string]json.RawMessage,
+) map[string]json.RawMessage {
+	return provideroptions.Merge(defaults, project, agent)
+}
+
+func (d Definition) ValidatePool(policy executionstore.MachinePoolProviderPolicy) error {
+	if err := providers.ValidateMachinePoolResourcePolicy(
+		providers.Tangle,
+		policy,
+		d.ResourcePolicy(),
+	); err != nil {
+		return err
+	}
+	options, err := providerOptionsFromProvisioning(policy.DefaultProvisioning)
+	if err != nil {
+		return err
+	}
+	config, err := parseProviderConfig(policy.ProviderConfig)
+	if err != nil || options.Image == "" {
+		return err
+	}
+	return providers.ValidateAllowedValue(
+		"tangle image",
+		"allowed_images",
+		options.Image,
+		config.AllowedImages,
+		options.Image,
+	)
+}
+
+func (d Definition) ValidateMachineProvisioning(
+	policy executionstore.MachinePoolProviderPolicy,
+	config executionstore.MachineProvisioningConfig,
+) error {
+	if err := d.ValidatePool(policy); err != nil {
+		return err
+	}
+	if err := providers.ValidateMachineProvisioningResourcePolicy(
+		providers.Tangle,
+		config,
+		d.ResourcePolicy(),
+	); err != nil {
+		return err
+	}
+	options, err := providerOptionsFromProvisioning(config)
+	if err != nil {
+		return err
+	}
+	defaults, err := parseProviderOptions(policy.DefaultProvisioning.ProviderOptions)
+	if err != nil {
+		return err
+	}
+	parsedProviderConfig, err := parseProviderConfig(policy.ProviderConfig)
+	if err != nil || options.Image == "" {
+		return err
+	}
+	return providers.ValidateAllowedValue(
+		"tangle image",
+		"allowed_images",
+		options.Image,
+		parsedProviderConfig.AllowedImages,
+		defaults.Image,
+	)
+}
+
+func (d Definition) BuildMachineProvisioningIntent(
+	policy executionstore.MachinePoolProviderPolicy,
+	config executionstore.MachineProvisioningConfig,
+) (executionstore.MachineProvisioningConfig, error) {
+	if err := d.ValidateMachineProvisioning(policy, config); err != nil {
+		return executionstore.MachineProvisioningConfig{}, err
+	}
+	return config, nil
+}
+
+func providerOptionsFromProvisioning(
+	config executionstore.MachineProvisioningConfig,
+) (providerOptions, error) {
+	if config.CPU == nil || *config.CPU <= 0 {
+		return providerOptions{}, errors.New("tangle machine config requires positive cpu")
+	}
+	if *config.CPU > maxCPUCores {
+		return providerOptions{}, fmt.Errorf("tangle machine config cpu must be at most %d", maxCPUCores)
+	}
+	if config.MemoryMB == nil || *config.MemoryMB <= 0 {
+		return providerOptions{}, errors.New("tangle machine config requires positive memory_mb")
+	}
+	if *config.MemoryMB > maxMemoryMB {
+		return providerOptions{}, fmt.Errorf(
+			"tangle machine config memory_mb must be at most %d",
+			maxMemoryMB,
+		)
+	}
+	return parseProviderOptions(config.ProviderOptions)
+}
+
+func parseProviderOptions(raw map[string]json.RawMessage) (providerOptions, error) {
+	var options providerOptions
+	if raw == nil {
+		return options, nil
+	}
+	encoded, err := json.Marshal(raw)
+	if err != nil {
+		return options, fmt.Errorf("encode tangle provider_options: %w", err)
+	}
+	if err := providers.DecodeStrictJSON(encoded, &options); err != nil {
+		return options, fmt.Errorf("decode tangle provider_options: %w", err)
+	}
+	options.Image = strings.TrimSpace(options.Image)
+	if _, ok := raw["image"]; ok && options.Image == "" {
+		return options, errors.New("tangle machine config image must be non-empty; omit it to use the default environment")
+	}
+	if options.Image != "" {
+		if err := providers.ValidateImageRef(options.Image); err != nil {
+			return options, fmt.Errorf("tangle machine config image: %w", err)
+		}
+	}
+	if options.DiskSizeGB != 0 && (options.DiskSizeGB < 1 || options.DiskSizeGB > maxDiskGB) {
+		return options, fmt.Errorf("tangle machine config disk_size_gb must be between 1 and %d", maxDiskGB)
+	}
+	return options, providers.ValidateManagedStartupScript("tangle machine config", options.StartupScript)
+}
+
+func (o providerOptions) diskGB() int {
+	if o.DiskSizeGB == 0 {
+		return defaultDiskGB
+	}
+	return o.DiskSizeGB
+}

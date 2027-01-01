@@ -199,6 +199,7 @@ export function machinePoolCreateRequest(values: MachinePoolFormValues): CreateM
     case 'freestyle':
     case 'kubernetes':
     case 'modal':
+    case 'tangle':
     case 'tenki':
     case 'unikraft':
       return {
@@ -368,6 +369,7 @@ export function machinePoolUpdateRequest(
     case 'freestyle':
     case 'kubernetes':
     case 'modal':
+    case 'tangle':
     case 'tenki':
     case 'unikraft':
       return {
@@ -463,6 +465,7 @@ function clusterMachinePoolUpdateRequest(
     case 'freestyle':
     case 'kubernetes':
     case 'modal':
+    case 'tangle':
     case 'tenki':
     case 'unikraft':
       return {

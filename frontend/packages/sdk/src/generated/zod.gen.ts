@@ -2886,6 +2886,7 @@ export const zCreateMachinePoolRequest = zCreateMachinePoolRequestBase.and(z.uni
             'freestyle',
             'kubernetes',
             'modal',
+            'tangle',
             'tenki',
             'unikraft'
         ]),
