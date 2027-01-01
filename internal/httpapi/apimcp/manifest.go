@@ -51,7 +51,7 @@ var Tools = []Tool{
 		OperationID: "createMachinePool",
 		Description: "Creates a machine pool in the organization. The body carries the pool name, the provider " +
 			"(agent37, arker, blaxel, boxd, createos, daytona, docker, e2b, freestyle, kubernetes, modal, novita, " +
-			"superserve, tenki, or unikraft), the provider auth secret, default machine settings, and the per-machine and " +
+			"superserve, tangle, tenki, or unikraft), the provider auth secret, default machine settings, and the per-machine and " +
 			"total CPU, memory, and machine-count limits the provider supports; the required fields depend on the " +
 			"provider. See the createMachinePool operation in the Omnara API reference at " +
 			"https://docs.omnara.com/api-reference for the full request schema.",

@@ -848,6 +848,7 @@ it('lists providers alphabetically', () => {
     'Modal',
     'Novita',
     'Superserve',
+    'Tangle',
     'Tenki',
     'Unikraft',
   ])

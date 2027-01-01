@@ -18,6 +18,7 @@ import (
 	"github.com/omnara-ai/omnara/internal/machinepool/providers/modal"
 	"github.com/omnara-ai/omnara/internal/machinepool/providers/novita"
 	"github.com/omnara-ai/omnara/internal/machinepool/providers/superserve"
+	"github.com/omnara-ai/omnara/internal/machinepool/providers/tangle"
 	"github.com/omnara-ai/omnara/internal/machinepool/providers/tenki"
 	"github.com/omnara-ai/omnara/internal/machinepool/providers/unikraft"
 	"github.com/omnara-ai/omnara/internal/storage/executionstore"
@@ -45,6 +46,7 @@ func DefaultCatalog() Catalog {
 			providers.Modal:      modal.Definition{},
 			providers.Novita:     novita.Definition{},
 			providers.Superserve: superserve.Definition{},
+			providers.Tangle:     tangle.Definition{},
 			providers.Tenki:      tenki.Definition{},
 			providers.Unikraft:   unikraft.Definition{},
 		},

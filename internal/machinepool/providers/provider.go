@@ -30,6 +30,7 @@ const (
 	Modal      = "modal"
 	Novita     = "novita"
 	Superserve = "superserve"
+	Tangle     = "tangle"
 	Tenki      = "tenki"
 	Unikraft   = "unikraft"
 )
